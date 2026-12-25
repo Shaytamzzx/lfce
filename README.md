@@ -27,6 +27,7 @@ with `--format`:
 ```bash
 lfce --format hyprland my-config.conf
 
+```
 ## Install
 
 Requires Go to build from source:
