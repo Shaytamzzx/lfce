@@ -39,6 +39,8 @@ Requires Go to build from source:
 The installer builds lfce and installs it to /usr/local/bin
 (or ~/.local/bin when sudo is unavailable), so lfce works
 from anywhere.
+Or 
+Download pre-built binary (no Go required)
 
 ## Usage
 
