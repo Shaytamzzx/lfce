@@ -29,21 +29,23 @@ func main() {
 	fmt.Println("checking config:", path)
 	fmt.Println("format:", format)
 
-	if format != "hyprland" {
-		fmt.Printf("unsupported format %q: lfce cannot check this file yet\n", format)
-		fmt.Println("hint: force a checker with --format hyprland")
-		os.Exit(2)
-	}
-
 	data, err := os.ReadFile(path)
 	if err != nil {
 		fmt.Println("failed to read config:", err)
 		os.Exit(2)
 	}
 
-	lines := strings.Split(string(data), "\n")
-	findings := checkHyprland(lines)
-
+	var findings []string
+	switch format {
+	case "hyprland":
+		findings = checkHyprland(strings.Split(string(data), "\n"))
+	case "json":
+		findings = checkJSON(data)
+	default:
+		fmt.Printf("unsupported format %q: lfce cannot check this file yet\n", format)
+		fmt.Println("hint: force a checker with --format hyprland or --format json")
+		os.Exit(2)
+	}
 	if len(findings) == 0 {
 		fmt.Printf("success: no errors found in %s\n", path)
 		return
