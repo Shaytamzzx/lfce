@@ -17,7 +17,7 @@ func main() {
 
 	if len(args) < 1 {
 		fmt.Println("usage: lfce [--format FORMAT] <config-file>")
-		fmt.Println("formats: hyprland (json, toml, ini, env coming soon)")
+		fmt.Println("formats: hyprland,json,toml,ini,env")
 		return
 	}
 
@@ -41,6 +41,13 @@ func main() {
 		findings = checkHyprland(strings.Split(string(data), "\n"))
 	case "json":
 		findings = checkJSON(data)
+	case "ini":
+		findings = checkINI(strings.Split(string(data), "\n"))
+	case "env":
+		findings = checkEnv(strings.Split(string(data), "\n"))
+	case "toml":
+		findings = checkTOML(strings.Split(string(data), "\n"))
+
 	default:
 		fmt.Printf("unsupported format %q: lfce cannot check this file yet\n", format)
 		fmt.Println("hint: force a checker with --format hyprland or --format json")

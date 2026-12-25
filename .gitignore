@@ -3,3 +3,6 @@ tes.conf
 hyprland.conf
 tes.json
 clean.conf
+tes.ini
+tes.env
+tes.toml
