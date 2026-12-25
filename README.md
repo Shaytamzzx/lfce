@@ -26,3 +26,53 @@ with `--format`:
 
 ```bash
 lfce --format hyprland my-config.conf
+
+## Install
+
+Requires Go to build from source:
+
+    git clone https://github.com/Shaytamzzx/lfce.git
+    cd lfce
+    ./install.sh
+
+The installer builds lfce and installs it to /usr/local/bin
+(or ~/.local/bin when sudo is unavailable), so lfce works
+from anywhere.
+
+## Usage
+
+    lfce ~/.config/hypr/hyprland.conf
+    lfce config.json
+    lfce settings.toml
+    lfce app.ini
+    lfce .env
+
+Example report:
+
+    checking config: hyprland.conf
+    format: hyprland
+    found 1 error(s) in hyprland.conf
+    # hyprland.conf
+    10# bordr_size = 2
+       unknown key "bordr_size" in section "general"
+       suggestion: change "bordr_size" to "border_size"
+
+## Exit codes
+
+- 0 — no errors found
+- 1 — errors found in the config
+- 2 — lfce could not check the file (unsupported format or unreadable)
+
+That makes lfce easy to use in scripts and CI for your dotfiles.
+
+## Status
+
+Early but usable. More checkers are planned, one format at a time:
+Sway/i3, kitty, systemd units, sshd_config, nginx, and more.
+Issues and pull requests are welcome.
+
+## License
+
+GNU General Public License v3.0. See [LICENSE](LICENSE).
+
+Originally created by Shaytamzzx (haytamzzx).
