@@ -3,25 +3,52 @@ package main
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 )
 
+var version = "dev"
+
 func main() {
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "--version", "-v", "version":
+			fmt.Println("lfce", version)
+			return
+		case "--help", "-h", "help":
+			printHelp()
+			return
+		}
+	}
+
 	args := os.Args[1:]
 	format := ""
+	fix := false
+	var positional []string
 
-	if len(args) >= 2 && args[0] == "--format" {
-		format = strings.ToLower(args[1])
-		args = args[2:]
+	for i := 0; i < len(args); i++ {
+		switch {
+		case args[i] == "--format" && i+1 < len(args):
+			format = strings.ToLower(args[i+1])
+			i++
+		case args[i] == "--fix":
+			fix = true
+		case strings.HasPrefix(args[i], "--"):
+			fmt.Println("unknown option:", args[i])
+			fmt.Println("try: lfce --help")
+			os.Exit(2)
+		default:
+			positional = append(positional, args[i])
+		}
 	}
 
-	if len(args) < 1 {
-		fmt.Println("usage: lfce [--format FORMAT] <config-file>")
-		fmt.Println("formats: hyprland,json,toml,ini,env")
-		return
+	if len(positional) != 1 {
+		fmt.Println("usage: lfce [--format FORMAT] [--fix] <config-file>")
+		fmt.Println("formats: hyprland, json, toml, ini, env")
+		os.Exit(2)
 	}
 
-	path := args[0]
+	path := positional[0]
 	if format == "" {
 		format = detectFormat(path)
 	}
@@ -47,12 +74,26 @@ func main() {
 		findings = checkEnv(strings.Split(string(data), "\n"))
 	case "toml":
 		findings = checkTOML(strings.Split(string(data), "\n"))
-
 	default:
 		fmt.Printf("unsupported format %q: lfce cannot check this file yet\n", format)
 		fmt.Println("hint: force a checker with --format hyprland or --format json")
 		os.Exit(2)
 	}
+
+	if fix && len(findings) > 0 {
+		var changed int
+		findings, changed, err = applyFixes(path, data, findings)
+		if err != nil {
+			fmt.Println("failed to fix config:", err)
+			os.Exit(2)
+		}
+		if changed > 0 {
+			fmt.Printf("fixed %d error(s) in %s\n", changed, path)
+		} else {
+			fmt.Println("no unambiguous fixes available")
+		}
+	}
+
 	if len(findings) == 0 {
 		fmt.Printf("success: no errors found in %s\n", path)
 		return
@@ -66,148 +107,169 @@ func main() {
 	os.Exit(1)
 }
 
+func detectFormat(path string) string {
+	base := strings.ToLower(filepath.Base(path))
+	lowerPath := strings.ToLower(path)
+
+	switch {
+	case base == "hyprland.conf" || strings.Contains(lowerPath, "/hypr/"):
+		return "hyprland"
+	case base == ".env" || strings.HasPrefix(base, ".env.") || strings.HasSuffix(base, ".env"):
+		return "env"
+	case strings.HasSuffix(base, ".json") || strings.HasSuffix(base, ".jsonc"):
+		return "json"
+	case strings.HasSuffix(base, ".toml"):
+		return "toml"
+	case strings.HasSuffix(base, ".ini"):
+		return "ini"
+	default:
+		return "unknown"
+	}
+}
+
 func checkHyprland(lines []string) []string {
 	var findings []string
 	var sectionStack []string
+	var knownStack []bool
 
 	for i, line := range lines {
+		lineNo := i + 1
 		trimmed := strings.TrimSpace(line)
-
 		if trimmed == "" || strings.HasPrefix(trimmed, "#") {
-			continue
-		}
-
-		if strings.HasSuffix(trimmed, "{") {
-			name := strings.TrimSpace(strings.TrimSuffix(trimmed, "{"))
-			name = strings.ReplaceAll(name, ":", ".")
-			sectionStack = append(sectionStack, name)
-
-			path := strings.Join(sectionStack, ".")
-			_, known := hyprlandSections[path]
-
-			parentKnown := len(sectionStack) == 1
-			if len(sectionStack) > 1 {
-				parent := strings.Join(sectionStack[:len(sectionStack)-1], ".")
-				_, parentKnown = hyprlandSections[parent]
-			}
-
-			if !known && parentKnown && !hyprlandSpecialSections[sectionStack[0]] {
-				msg := fmt.Sprintf("%d# %s\n   unknown section %q", i+1, trimmed, path)
-				if s := suggest(path, hyprlandSectionNames()); s != "" {
-					msg += fmt.Sprintf("\n   suggestion: change %q to %q", path, s)
-				}
-				findings = append(findings, msg)
-			}
 			continue
 		}
 
 		if trimmed == "}" {
 			if len(sectionStack) > 0 {
 				sectionStack = sectionStack[:len(sectionStack)-1]
+				knownStack = knownStack[:len(knownStack)-1]
 			}
 			continue
 		}
 
-		section := strings.Join(sectionStack, ".")
+		if strings.HasSuffix(trimmed, "{") {
+			name := strings.TrimSpace(strings.TrimSuffix(trimmed, "{"))
+			name = strings.Fields(name)[0]
+			fullName := name
+			if len(sectionStack) > 0 && !strings.Contains(name, ".") {
+				fullName = strings.Join(sectionStack, ".") + "." + name
+			}
+
+			parentKnown := len(knownStack) == 0 || knownStack[len(knownStack)-1]
+			_, known := hyprlandSections[fullName]
+			if hyprlandSpecialSections[name] || hyprlandSpecialSections[fullName] {
+				known = true
+			}
+
+			if parentKnown && !known {
+				msg := fmt.Sprintf("%d# %s\n   unknown section %q", lineNo, trimmed, name)
+				if suggestion := suggest(name, hyprlandSectionCandidates()); suggestion != "" {
+					msg += fmt.Sprintf("\n   suggestion: change %q to %q", name, suggestion)
+				}
+				findings = append(findings, msg)
+			}
+
+			sectionStack = append(sectionStack, name)
+			knownStack = append(knownStack, parentKnown && known)
+			continue
+		}
 
 		if !strings.Contains(trimmed, "=") {
 			findings = append(findings, fmt.Sprintf(
-				"%d# %s\n   line is not in key = value format", i+1, trimmed))
+				"%d# %s\n   line is not in key = value format", lineNo, trimmed))
 			continue
 		}
 
 		parts := strings.SplitN(trimmed, "=", 2)
 		key := strings.TrimSpace(parts[0])
-
 		if strings.HasPrefix(key, "$") {
 			continue
 		}
 
+		section := strings.Join(sectionStack, ".")
+		if len(sectionStack) > 0 && !knownStack[len(knownStack)-1] {
+			continue
+		}
 		if len(sectionStack) > 0 && hyprlandSpecialSections[sectionStack[0]] {
 			continue
 		}
 
-		if strings.Contains(key, ":") {
-			keyParts := strings.Split(key, ":")
-			option := keyParts[len(keyParts)-1]
-			optionSection := strings.Join(keyParts[:len(keyParts)-1], ".")
-			if section != "" {
-				optionSection = section + "." + optionSection
-			}
-
-			keys, known := hyprlandSections[optionSection]
-			if !known {
-				msg := fmt.Sprintf("%d# %s\n   unknown section %q",
-					i+1, trimmed, optionSection)
-				if s := suggest(optionSection, hyprlandSectionNames()); s != "" {
-					msg += fmt.Sprintf("\n   suggestion: change %q to %q",
-						optionSection, s)
-				}
-				findings = append(findings, msg)
-			} else if !keys[option] {
-				msg := fmt.Sprintf("%d# %s\n   unknown key %q in section %q",
-					i+1, trimmed, option, optionSection)
-				if s := suggest(option, keys); s != "" {
-					msg += fmt.Sprintf("\n   suggestion: change %q to %q", option, s)
-				}
-				findings = append(findings, msg)
-			}
-			continue
-		}
-
 		if section == "" {
-			if !hyprlandKeywords[key] && !isHyprlandBindKeyword(key) {
-				msg := fmt.Sprintf("%d# %s\n   unknown keyword %q", i+1, trimmed, key)
-				if s := suggest(key, hyprlandKeywords); s != "" {
-					msg += fmt.Sprintf("\n   suggestion: change %q to %q", key, s)
-				}
-				findings = append(findings, msg)
+			if hyprlandKeywords[key] || isHyprlandBindKeyword(key) {
+				continue
 			}
-			continue
-		}
-
-		if keys, known := hyprlandSections[section]; known && !keys[key] {
-			msg := fmt.Sprintf("%d# %s\n   unknown key %q in section %q",
-				i+1, trimmed, key, section)
-			if s := suggest(key, keys); s != "" {
-				msg += fmt.Sprintf("\n   suggestion: change %q to %q", key, s)
+			msg := fmt.Sprintf("%d# %s\n   unknown keyword %q", lineNo, trimmed, key)
+			if suggestion := suggest(key, hyprlandKeywordCandidates()); suggestion != "" {
+				msg += fmt.Sprintf("\n   suggestion: change %q to %q", key, suggestion)
 			}
 			findings = append(findings, msg)
+			continue
 		}
+
+		keySection := section
+		keyName := key
+		if strings.Contains(key, ":") {
+			keyParts := strings.SplitN(key, ":", 2)
+			keySection = strings.ReplaceAll(keyParts[0], ":", ".")
+			keyName = keyParts[1]
+		}
+
+		knownKeys, ok := hyprlandSections[keySection]
+		if !ok {
+			continue
+		}
+		if knownKeys[keyName] {
+			continue
+		}
+
+		msg := fmt.Sprintf("%d# %s\n   unknown key %q in section %q",
+			lineNo, trimmed, keyName, keySection)
+		if suggestion := suggest(keyName, mapKeys(knownKeys)); suggestion != "" {
+			msg += fmt.Sprintf("\n   suggestion: change %q to %q", keyName, suggestion)
+		}
+		findings = append(findings, msg)
 	}
 
 	return findings
 }
 
-func detectFormat(path string) string {
-	p := strings.ToLower(path)
-	switch {
-	case strings.Contains(p, "hyprland") || strings.Contains(p, "/hypr/"):
-		return "hyprland"
-	case strings.HasSuffix(p, ".json") || strings.HasSuffix(p, ".jsonc"):
-		return "json"
-	case strings.HasSuffix(p, ".toml"):
-		return "toml"
-	case strings.HasSuffix(p, ".ini"):
-		return "ini"
-	case strings.HasSuffix(p, ".env") || strings.HasSuffix(p, "/.env"):
-		return "env"
-	default:
-		return "unknown"
+func hyprlandSectionCandidates() []string {
+	var candidates []string
+	for name := range hyprlandSections {
+		if !strings.Contains(name, ".") {
+			candidates = append(candidates, name)
+		}
 	}
+	return candidates
 }
 
-func suggest(key string, known map[string]bool) string {
+func hyprlandKeywordCandidates() []string {
+	candidates := mapKeys(hyprlandKeywords)
+	return append(candidates, "bind")
+}
+
+func mapKeys(m map[string]bool) []string {
+	keys := make([]string, 0, len(m))
+	for key := range m {
+		keys = append(keys, key)
+	}
+	return keys
+}
+
+func suggest(word string, candidates []string) string {
 	best := ""
-	bestDist := 4
-	for candidate := range known {
-		d := distance(key, candidate)
-		if d < bestDist {
-			bestDist = d
+	bestDistance := 100
+	for _, candidate := range candidates {
+		d := distance(word, candidate)
+		if d < bestDistance {
+			bestDistance = d
 			best = candidate
 		}
 	}
-	return best
+	if bestDistance <= 2 {
+		return best
+	}
+	return ""
 }
 
 func distance(a, b string) int {
@@ -229,4 +291,21 @@ func distance(a, b string) int {
 		prev = cur
 	}
 	return prev[len(rb)]
+}
+
+func printHelp() {
+	fmt.Println("lfce - Look For Configuration Errors")
+	fmt.Println()
+	fmt.Println("usage: lfce [--format <format>] [--fix] <config-file>")
+	fmt.Println()
+	fmt.Println("formats: hyprland, json, toml, ini, env")
+	fmt.Println("The format is detected from the file name when --format is not given.")
+	fmt.Println()
+	fmt.Println("options:")
+	fmt.Println("  --format <format>  force a checker instead of auto-detecting")
+	fmt.Println("  --fix              fix unambiguous typos, with a .bak backup")
+	fmt.Println("  --version, -v      print version")
+	fmt.Println("  --help, -h         print this help")
+	fmt.Println()
+	fmt.Println("exit codes: 0 = clean, 1 = errors found, 2 = could not check")
 }

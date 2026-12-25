@@ -6,3 +6,5 @@ clean.conf
 tes.ini
 tes.env
 tes.toml
+fix-test.conf
+fix-test.conf.bak
