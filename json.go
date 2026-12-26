@@ -11,11 +11,11 @@ import (
 
 // checkJSON validates JSON syntax and catches duplicate keys,
 // which most parsers silently accept by keeping the last value.
-func checkJSON(data []byte) []string {
+func checkJSON(data []byte) []Finding {
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.UseNumber()
 
-	var findings []string
+	var findings []Finding
 	if err := readJSONValue(dec, data, "$", &findings); err != nil {
 		return append(findings, jsonErrorFinding(data, err))
 	}
@@ -23,15 +23,16 @@ func checkJSON(data []byte) []string {
 	// Anything after the first complete value is an error.
 	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
 		line, _ := lineCol(data, int(dec.InputOffset()))
-		findings = append(findings, fmt.Sprintf(
-			"%d# %s\n   unexpected data after the end of the JSON value",
-			line, lineText(data, line)))
+		findings = append(findings, Finding{
+			Line: line, Text: lineText(data, line),
+			Message: "unexpected data after the end of the JSON value",
+		})
 	}
 
 	return findings
 }
 
-func readJSONValue(dec *json.Decoder, data []byte, path string, findings *[]string) error {
+func readJSONValue(dec *json.Decoder, data []byte, path string, findings *[]Finding) error {
 	token, err := dec.Token()
 	if err != nil {
 		return err
@@ -54,9 +55,11 @@ func readJSONValue(dec *json.Decoder, data []byte, path string, findings *[]stri
 			line, _ := lineCol(data, int(dec.InputOffset()))
 
 			if firstLine, dup := seen[key]; dup {
-				*findings = append(*findings, fmt.Sprintf(
-					"%d# %s\n   duplicate key %q in %s (first defined on line %d)\n   suggestion: remove one of them; most parsers keep only the last value",
-					line, lineText(data, line), key, path, firstLine))
+				*findings = append(*findings, Finding{
+					Line: line, Text: lineText(data, line),
+					Message:    fmt.Sprintf("duplicate key %q in %s (first defined on line %d)", key, path, firstLine),
+					Suggestion: "remove one of them; most parsers keep only the last value",
+				})
 			} else {
 				seen[key] = line
 			}
@@ -84,19 +87,17 @@ func readJSONValue(dec *json.Decoder, data []byte, path string, findings *[]stri
 	return nil
 }
 
-func jsonErrorFinding(data []byte, err error) string {
+func jsonErrorFinding(data []byte, err error) Finding {
 	var syntaxErr *json.SyntaxError
 	if errors.As(err, &syntaxErr) {
 		line, col := lineCol(data, int(syntaxErr.Offset))
-		return fmt.Sprintf("%d# %s\n   invalid JSON at column %d: %s",
-			line, lineText(data, line), col, syntaxErr.Error())
+		return Finding{Line: line, Column: col, Text: lineText(data, line), Message: fmt.Sprintf("invalid JSON: %s", syntaxErr.Error())}
 	}
 	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
 		line := strings.Count(string(data), "\n") + 1
-		return fmt.Sprintf("%d# %s\n   unexpected end of file: the JSON value is not closed",
-			line, lineText(data, line))
+		return Finding{Line: line, Text: lineText(data, line), Message: "unexpected end of file: the JSON value is not closed"}
 	}
-	return fmt.Sprintf("1# %s\n   invalid JSON: %s", lineText(data, 1), err)
+	return Finding{Line: 1, Text: lineText(data, 1), Message: fmt.Sprintf("invalid JSON: %s", err)}
 }
 
 func lineCol(data []byte, offset int) (line, col int) {

@@ -62,7 +62,7 @@ func main() {
 	case "hyprland":
 		findings = checkHyprland(strings.Split(string(data), "\n"))
 	case "json":
-		findings = checkJSON(data)
+		structured = checkJSON(data)
 	case "ini":
 		findings = checkINI(strings.Split(string(data), "\n"))
 	case "env":
