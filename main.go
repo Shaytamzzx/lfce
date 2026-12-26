@@ -84,6 +84,7 @@ func main() {
 		os.Exit(2)
 	}
 
+	structured = append(structured, runOfficialValidator(format, path, strings.Split(string(data), "\n"), structured)...)
 	allFindings := append(scanCharacters(data), structured...)
 	printReport(path, format, allFindings)
 	if len(allFindings) > 0 {

@@ -1,0 +1,94 @@
+package main
+
+import (
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// runOfficialValidator asks the format's own tool to check the file,
+// when that tool is installed. lfce's own checker still runs either
+// way; the validator only adds what lfce cannot know on its own,
+// such as completely unknown option names.
+func runOfficialValidator(format, path string, lines []string, existing []Finding) []Finding {
+	switch format {
+	case "systemd":
+		return runSystemdValidator(path, lines, existing)
+	default:
+		return nil
+	}
+}
+
+func runSystemdValidator(path string, lines []string, existing []Finding) []Finding {
+	bin, err := exec.LookPath("systemd-analyze")
+	if err != nil {
+		return nil
+	}
+
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		abs = path
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	cmd := exec.CommandContext(ctx, bin, "verify", abs)
+	// Ask for English messages so reports read the same everywhere.
+	cmd.Env = append(os.Environ(), "LC_ALL=C", "LANG=C")
+	out, _ := cmd.CombinedOutput()
+
+	// Lines lfce already reported do not need a second report
+	// from the validator saying the same thing.
+	reported := map[int]bool{}
+	for _, f := range existing {
+		if f.Line > 0 {
+			reported[f.Line] = true
+		}
+	}
+
+	var findings []Finding
+	for _, raw := range strings.Split(string(out), "\n") {
+		line := strings.TrimSpace(raw)
+		if line == "" {
+			continue
+		}
+		// systemd also prints a summary line; the specific
+		// messages above it already say what is wrong.
+		if strings.Contains(line, "has a bad unit file setting") {
+			continue
+		}
+
+		if strings.HasPrefix(line, abs+":") {
+			rest := strings.TrimPrefix(line, abs+":")
+			num, msg, found := strings.Cut(rest, ":")
+			if found {
+				if lineNo, err := strconv.Atoi(num); err == nil {
+					if reported[lineNo] {
+						continue
+					}
+					text := ""
+					if lineNo >= 1 && lineNo <= len(lines) {
+						text = strings.TrimSpace(lines[lineNo-1])
+					}
+					findings = append(findings, Finding{
+						Line:    lineNo,
+						Text:    text,
+						Message: "systemd-analyze: " + strings.TrimSpace(msg),
+					})
+					continue
+				}
+			}
+		}
+
+		findings = append(findings, Finding{
+			Text:    line,
+			Message: "reported by systemd-analyze verify",
+		})
+	}
+	return findings
+}

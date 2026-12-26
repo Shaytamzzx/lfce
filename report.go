@@ -4,10 +4,20 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 )
 
 func printReport(path, format string, findings []Finding) {
+	sort.SliceStable(findings, func(i, j int) bool {
+		if findings[i].Line == 0 {
+			return false
+		}
+		if findings[j].Line == 0 {
+			return true
+		}
+		return findings[i].Line < findings[j].Line
+	})
 	absPath, err := filepath.Abs(path)
 	if err != nil {
 		absPath = path
