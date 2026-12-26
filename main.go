@@ -57,6 +57,7 @@ func main() {
 	}
 
 	var findings []string
+	var structured []Finding
 	switch format {
 	case "hyprland":
 		findings = checkHyprland(strings.Split(string(data), "\n"))
@@ -71,7 +72,7 @@ func main() {
 	case "lua":
 		findings = checkLua(strings.Split(string(data), "\n"))
 	case "yaml":
-		findings = checkYAML(strings.Split(string(data), "\n"))
+		structured = checkYAML(strings.Split(string(data), "\n"))
 	case "sshd":
 		findings = checkSSHD(strings.Split(string(data), "\n"))
 	case "systemd":
@@ -84,7 +85,8 @@ func main() {
 		os.Exit(2)
 	}
 
-	allFindings := append(scanCharacters(data), legacyFindings(findings)...)
+	allFindings := append(scanCharacters(data), structured...)
+	allFindings = append(allFindings, legacyFindings(findings)...)
 	printReport(path, format, allFindings)
 	if len(allFindings) > 0 {
 		os.Exit(1)

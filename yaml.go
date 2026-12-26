@@ -10,8 +10,8 @@ type yamlFrame struct {
 	keys   map[string]int
 }
 
-func checkYAML(lines []string) []string {
-	var findings []string
+func checkYAML(lines []string) []Finding {
+	var findings []Finding
 	var stack []yamlFrame
 	prevIndent := 0
 	prevWasKey := false
@@ -37,9 +37,11 @@ func checkYAML(lines []string) []string {
 			}
 		}
 		if hasTab {
-			findings = append(findings, fmt.Sprintf(
-				"%d# %s\n   tab used for indentation, YAML forbids tabs\n   suggestion: replace tabs with spaces",
-				lineNo, trimmed))
+			findings = append(findings, Finding{
+				Line: lineNo, Text: trimmed,
+				Message:    "tab used for indentation, YAML forbids tabs",
+				Suggestion: "replace tabs with spaces",
+			})
 			continue
 		}
 
@@ -62,9 +64,10 @@ func checkYAML(lines []string) []string {
 		key, ok := yamlKey(content)
 		if !ok {
 			if !isList {
-				findings = append(findings, fmt.Sprintf(
-					"%d# %s\n   line is not in key: value format",
-					lineNo, trimmed))
+				findings = append(findings, Finding{
+					Line: lineNo, Text: trimmed,
+					Message: "line is not in key: value format",
+				})
 			}
 			prevIndent = effectiveIndent
 			prevWasKey = false
@@ -72,9 +75,10 @@ func checkYAML(lines []string) []string {
 		}
 
 		if effectiveIndent > prevIndent && !prevWasKey && !isList {
-			findings = append(findings, fmt.Sprintf(
-				"%d# %s\n   unexpected indentation, this line has no parent key",
-				lineNo, trimmed))
+			findings = append(findings, Finding{
+				Line: lineNo, Text: trimmed,
+				Message: "unexpected indentation, this line has no parent key",
+			})
 		}
 
 		for len(stack) > 0 && stack[len(stack)-1].indent > effectiveIndent {
@@ -85,9 +89,10 @@ func checkYAML(lines []string) []string {
 		}
 		frame := &stack[len(stack)-1]
 		if first, dup := frame.keys[key]; dup {
-			findings = append(findings, fmt.Sprintf(
-				"%d# %s\n   duplicate key %q, first defined on line %d",
-				lineNo, trimmed, key, first))
+			findings = append(findings, Finding{
+				Line: lineNo, Text: trimmed,
+				Message: fmt.Sprintf("duplicate key %q, first defined on line %d", key, first),
+			})
 		} else {
 			frame.keys[key] = lineNo
 		}
