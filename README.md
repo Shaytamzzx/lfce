@@ -9,6 +9,7 @@ any Linux distro: Arch, Debian, Fedora, RHEL, and friends.
 
 Follow me on TikTok: [@shirayukihaytamzzx](https://www.tiktok.com/@shirayukihaytamzzx)
 My Linktree: https://linktr.ee/haytamzzx
+:D
 
 ## Supported formats
 
