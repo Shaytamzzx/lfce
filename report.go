@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-func printReport(path, format string, findings []string) {
+func printReport(path, format string, findings []Finding) {
 	absPath, err := filepath.Abs(path)
 	if err != nil {
 		absPath = path
@@ -23,26 +23,23 @@ func printReport(path, format string, findings []string) {
 		fmt.Println(colorText("# Errors found! #", "31"))
 		fmt.Println("-")
 		for i, finding := range findings {
-			lines := strings.Split(finding, "\n")
-			head := strings.TrimSpace(lines[0])
-			lineNo, command, found := strings.Cut(head, "#")
-			if found {
-				fmt.Printf("(%d) Line %s: %s\n",
-					i+1, strings.TrimSpace(lineNo), strings.TrimSpace(command))
+			if finding.Line > 0 {
+				fmt.Printf("(%d) Line %d: %s\n", i+1, finding.Line, finding.Text)
 			} else {
-				fmt.Printf("(%d) %s\n", i+1, head)
+				fmt.Printf("(%d) %s\n", i+1, finding.Text)
 			}
-			if len(lines) > 1 {
-				details := make([]string, 0, len(lines)-1)
-				for _, detail := range lines[1:] {
-					detail = strings.TrimSpace(detail)
-					if detail != "" {
-						details = append(details, detail)
-					}
-				}
-				if len(details) > 0 {
-					fmt.Printf("    [%s]\n", strings.Join(details, " "))
-				}
+			var details []string
+			if finding.Column > 0 {
+				details = append(details, fmt.Sprintf("column %d", finding.Column))
+			}
+			if finding.Message != "" {
+				details = append(details, finding.Message)
+			}
+			if finding.Suggestion != "" {
+				details = append(details, "suggestion: "+finding.Suggestion)
+			}
+			if len(details) > 0 {
+				fmt.Printf("    [%s]\n", strings.Join(details, "; "))
 			}
 		}
 	}

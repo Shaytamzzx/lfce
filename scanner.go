@@ -8,13 +8,12 @@ import (
 	"unicode/utf8"
 )
 
-func scanCharacters(data []byte) []string {
-	var findings []string
+func scanCharacters(data []byte) []Finding {
+	var findings []Finding
 	lines := strings.Split(string(data), "\n")
 
 	if bytes.HasPrefix(data, []byte{0xEF, 0xBB, 0xBF}) {
-		findings = append(findings,
-			"1# <BOM>\n   invisible byte order mark at the start of the file\n   suggestion: save the file as UTF-8 without BOM")
+		findings = append(findings, Finding{Line: 1, Text: "<BOM>", Message: "invisible byte order mark at the start of the file", Suggestion: "save the file as UTF-8 without BOM"})
 	}
 
 	for i, line := range lines {
@@ -52,9 +51,11 @@ func scanCharacters(data []byte) []string {
 			}
 
 			if problem != "" {
-				findings = append(findings, fmt.Sprintf(
-					"%d# %s\n   %s at column %d\n   suggestion: %s",
-					lineNo, strings.TrimSpace(line), problem, column, suggestion))
+				findings = append(findings, Finding{
+					Line: lineNo, Column: column,
+					Text:    strings.TrimSpace(line),
+					Message: problem, Suggestion: suggestion,
+				})
 			}
 		}
 	}

@@ -84,9 +84,9 @@ func main() {
 		os.Exit(2)
 	}
 
-	findings = append(scanCharacters(data), findings...)
-	printReport(path, format, findings)
-	if len(findings) > 0 {
+	allFindings := append(scanCharacters(data), legacyFindings(findings)...)
+	printReport(path, format, allFindings)
+	if len(allFindings) > 0 {
 		os.Exit(1)
 	}
 }
