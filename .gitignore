@@ -12,3 +12,11 @@ fix-test.conf
 fix-test.conf.bak
 tes.lua
 tes.lua
+tes.yaml
+bersih.yaml
+sshd_config
+bersih-sshd
+app.service
+bersih.service
+nginx.conf
+bersih-nginx.conf

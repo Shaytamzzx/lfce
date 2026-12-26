@@ -18,6 +18,10 @@ My Linktree: https://linktr.ee/haytamzzx
 ## toml
 ## ini
 ## env/hypr
+## yaml
+## sshd
+## systemd
+## nginx
 
 
 The format is detected from the file name. If lfce does not

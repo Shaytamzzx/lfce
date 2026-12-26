@@ -41,7 +41,7 @@ func main() {
 
 	if len(positional) != 1 {
 		fmt.Println("usage: lfce [--format FORMAT] <config-file>")
-		fmt.Println("formats: hyprland, lua, json, toml, ini, env")
+		fmt.Println("formats: hyprland, lua, yaml, sshd, systemd, nginx, json, toml, ini, env")
 		os.Exit(2)
 	}
 
@@ -73,6 +73,14 @@ func main() {
 		findings = checkTOML(strings.Split(string(data), "\n"))
 	case "lua":
 		findings = checkLua(strings.Split(string(data), "\n"))
+	case "yaml":
+		findings = checkYAML(strings.Split(string(data), "\n"))
+	case "sshd":
+		findings = checkSSHD(strings.Split(string(data), "\n"))
+	case "systemd":
+		findings = checkSystemd(strings.Split(string(data), "\n"))
+	case "nginx":
+		findings = checkNginx(strings.Split(string(data), "\n"))
 	default:
 		fmt.Printf("unsupported format %q: lfce cannot check this file yet\n", format)
 		fmt.Println("hint: force a checker with --format hyprland or --format json")
@@ -109,6 +117,17 @@ func detectFormat(path string) string {
 		return "toml"
 	case strings.HasSuffix(base, ".ini"):
 		return "ini"
+	case strings.HasSuffix(base, ".yaml") || strings.HasSuffix(base, ".yml"):
+		return "yaml"
+	case base == "sshd_config" || strings.Contains(lowerPath, "/ssh/sshd_config"):
+		return "sshd"
+	case strings.HasSuffix(base, ".service") || strings.HasSuffix(base, ".timer") ||
+		strings.HasSuffix(base, ".socket") || strings.HasSuffix(base, ".mount") ||
+		strings.HasSuffix(base, ".automount") || strings.HasSuffix(base, ".path") ||
+		strings.HasSuffix(base, ".slice") || strings.HasSuffix(base, ".swap"):
+		return "systemd"
+	case base == "nginx.conf" || strings.Contains(lowerPath, "/nginx/"):
+		return "nginx"
 	default:
 		return "unknown"
 	}
@@ -285,7 +304,7 @@ func printHelp() {
 	fmt.Println()
 	fmt.Println("usage: lfce [--format <format>] <config-file>")
 	fmt.Println()
-	fmt.Println("formats: hyprland, lua, json, toml, ini, env")
+	fmt.Println("formats: hyprland, lua, yaml, sshd, systemd, nginx, json, toml, ini, env")
 	fmt.Println("The format is detected from the file name when --format is not given.")
 	fmt.Println()
 	fmt.Println("options:")
