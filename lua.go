@@ -12,14 +12,14 @@ import (
 // and the same key bound twice. Unknown hl.* names are left alone unless
 // they look like a typo of a known one, so new Hyprland API additions
 // never turn into false positives.
-func checkLua(lines []string) []string {
-	var findings []string
+func checkLua(lines []string) []Finding {
+	var findings []Finding
 	add := func(line int, msg string) {
 		text := ""
 		if line >= 1 && line <= len(lines) {
 			text = strings.TrimSpace(lines[line-1])
 		}
-		findings = append(findings, fmt.Sprintf("%d# %s\n   %s", line, text, msg))
+		findings = append(findings, Finding{Line: line, Text: text, Message: msg})
 	}
 
 	type openBracket struct {

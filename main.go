@@ -70,7 +70,7 @@ func main() {
 	case "toml":
 		structured = checkTOML(strings.Split(string(data), "\n"))
 	case "lua":
-		findings = checkLua(strings.Split(string(data), "\n"))
+		structured = checkLua(strings.Split(string(data), "\n"))
 	case "yaml":
 		structured = checkYAML(strings.Split(string(data), "\n"))
 	case "sshd":
