@@ -4,7 +4,7 @@ A small terminal tool that checks your config file for errors
 before you reload it, and tells you exactly which line is wrong
 and how to fix it.
 
-Written in Go, zero dependencies, one static binary that runs on
+Written in Go as one static binary that runs on
 any Linux distro: Arch, Debian, Fedora, RHEL, and friends.
 
 Follow me on TikTok: [@shirayukihaytamzzx](https://www.tiktok.com/@shirayukihaytamzzx)
@@ -70,8 +70,8 @@ That makes lfce easy to use in scripts and CI for your dotfiles.
 
 ## Status
 
-Early but usable. More checkers are planned, one format at a time:
-Sway/i3, kitty, systemd units, sshd_config, nginx, and more.
+Early but usable. Ten formats are supported today: Hyprland, Lua, YAML, sshd, systemd, nginx, JSON, TOML, INI, and .env. Where an official validator or parser exists, lfce uses it: systemd-analyze, sshd -t, and nginx -t when installed, plus the yaml.v3 and BurntSushi TOML parsers. More checkers are planned, one format at a time:
+Sway/i3, kitty, and more.
 Issues and pull requests are welcome.
 
 ## License
