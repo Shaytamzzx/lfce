@@ -74,7 +74,7 @@ func main() {
 	case "yaml":
 		structured = checkYAML(strings.Split(string(data), "\n"))
 	case "sshd":
-		findings = checkSSHD(strings.Split(string(data), "\n"))
+		structured = checkSSHD(strings.Split(string(data), "\n"))
 	case "systemd":
 		findings = checkSystemd(strings.Split(string(data), "\n"))
 	case "nginx":

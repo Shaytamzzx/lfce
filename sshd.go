@@ -49,8 +49,8 @@ var sshdBoolKeywords = map[string]bool{
 	"usepam": true, "x11forwarding": true, "x11uselocalhost": true,
 }
 
-func checkSSHD(lines []string) []string {
-	var findings []string
+func checkSSHD(lines []string) []Finding {
+	var findings []Finding
 	for i, raw := range lines {
 		lineNo := i + 1
 		trimmed := strings.TrimSpace(raw)
@@ -63,40 +63,49 @@ func checkSSHD(lines []string) []string {
 		lower := strings.ToLower(keyword)
 
 		if !sshdKeywords[lower] {
-			msg := fmt.Sprintf("%d# %s\n   unknown keyword %q", lineNo, trimmed, keyword)
-			if s := suggest(lower, mapKeys(sshdKeywords)); s != "" {
-				msg += fmt.Sprintf("\n   suggestion: change %q to %q", keyword, s)
+			finding := Finding{
+				Line: lineNo, Text: trimmed,
+				Message: fmt.Sprintf("unknown keyword %q", keyword),
 			}
-			findings = append(findings, msg)
+			if s := suggest(lower, mapKeys(sshdKeywords)); s != "" {
+				finding.Suggestion = fmt.Sprintf("change %q to %q", keyword, s)
+			}
+			findings = append(findings, finding)
 			continue
 		}
 		if value == "" {
-			findings = append(findings, fmt.Sprintf(
-				"%d# %s\n   keyword %q has no value", lineNo, trimmed, keyword))
+			findings = append(findings, Finding{
+				Line: lineNo, Text: trimmed,
+				Message: fmt.Sprintf("keyword %q has no value", keyword),
+			})
 			continue
 		}
 		if lower == "port" {
 			port, err := strconv.Atoi(value)
 			if err != nil || port < 1 || port > 65535 {
-				findings = append(findings, fmt.Sprintf(
-					"%d# %s\n   port must be a number between 1 and 65535",
-					lineNo, trimmed))
+				findings = append(findings, Finding{
+					Line: lineNo, Text: trimmed,
+					Message: "port must be a number between 1 and 65535",
+				})
 			}
 		}
 		if sshdBoolKeywords[lower] {
 			v := strings.ToLower(value)
 			if v != "yes" && v != "no" {
-				findings = append(findings, fmt.Sprintf(
-					"%d# %s\n   %s only accepts yes or no", lineNo, trimmed, keyword))
+				findings = append(findings, Finding{
+					Line: lineNo, Text: trimmed,
+					Message: fmt.Sprintf("%s only accepts yes or no", keyword),
+				})
 			}
 		}
 		if lower == "permitrootlogin" {
 			v := strings.ToLower(value)
 			if v != "yes" && v != "no" && v != "prohibit-password" &&
 				v != "forced-commands-only" {
-				findings = append(findings, fmt.Sprintf(
-					"%d# %s\n   PermitRootLogin only accepts yes, no, prohibit-password or forced-commands-only",
-					lineNo, trimmed))
+				findings = append(findings, Finding{
+					Line: lineNo, Text: trimmed,
+					Message: "PermitRootLogin only accepts yes, no, prohibit-password or forced-commands-only",
+				})
 			}
 		}
 	}
