@@ -63,14 +63,16 @@ func checkSSHD(lines []string) []Finding {
 		lower := strings.ToLower(keyword)
 
 		if !sshdKeywords[lower] {
-			finding := Finding{
-				Line: lineNo, Text: trimmed,
-				Message: fmt.Sprintf("unknown keyword %q", keyword),
-			}
+			// Only speak up when the word looks like a typo of a
+			// known keyword. A completely unknown word may be a
+			// newer OpenSSH option lfce does not know yet.
 			if s := suggest(lower, mapKeys(sshdKeywords)); s != "" {
-				finding.Suggestion = fmt.Sprintf("change %q to %q", keyword, s)
+				findings = append(findings, Finding{
+					Line: lineNo, Text: trimmed,
+					Message:    fmt.Sprintf("possible typo: unknown keyword %q", keyword),
+					Suggestion: fmt.Sprintf("change %q to %q", keyword, s),
+				})
 			}
-			findings = append(findings, finding)
 			continue
 		}
 		if value == "" {
