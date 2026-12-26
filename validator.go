@@ -18,6 +18,8 @@ func runOfficialValidator(format, path string, lines []string, existing []Findin
 	switch format {
 	case "sshd":
 		return runSSHDValidator(path, lines, existing)
+	case "nginx":
+		return runNginxValidator(path, lines, existing)
 	case "systemd":
 		return runSystemdValidator(path, lines, existing)
 	default:
@@ -166,6 +168,93 @@ func runSSHDValidator(path string, lines []string, existing []Finding) []Finding
 		findings = append(findings, Finding{
 			Text:    line,
 			Message: "reported by sshd -t",
+		})
+	}
+	return findings
+}
+
+func runNginxValidator(path string, lines []string, existing []Finding) []Finding {
+	bin, err := exec.LookPath("nginx")
+	if err != nil {
+		return nil
+	}
+
+	// nginx -t only makes sense for a complete config. A lone
+	// server block from sites-available would fail the test
+	// even when it is perfectly correct.
+	full := false
+	for _, raw := range lines {
+		trimmed := strings.TrimSpace(raw)
+		if strings.HasPrefix(trimmed, "events") || strings.HasPrefix(trimmed, "http") {
+			full = true
+			break
+		}
+	}
+	if !full {
+		return nil
+	}
+
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		abs = path
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	// -t tests and exits. The -g overrides keep nginx from
+	// touching the real pid file and error log while testing.
+	cmd := exec.CommandContext(ctx, bin, "-t", "-c", abs,
+		"-g", "pid /tmp/lfce-nginx-test.pid; error_log stderr;")
+	cmd.Env = append(os.Environ(), "LC_ALL=C", "LANG=C")
+	out, _ := cmd.CombinedOutput()
+
+	reported := map[int]bool{}
+	for _, f := range existing {
+		if f.Line > 0 {
+			reported[f.Line] = true
+		}
+	}
+
+	var findings []Finding
+	for _, raw := range strings.Split(string(out), "\n") {
+		line := strings.TrimSpace(raw)
+		if line == "" {
+			continue
+		}
+		// Summary lines; the specific message is already reported.
+		if strings.Contains(line, "test failed") ||
+			strings.Contains(line, "test is successful") ||
+			strings.Contains(line, "syntax is ok") {
+			continue
+		}
+
+		// nginx reports: nginx: [emerg] unknown directive "x" in /path:12
+		if idx := strings.LastIndex(line, " in "+abs+":"); idx >= 0 {
+			num := strings.TrimSpace(line[idx+len(" in "+abs+":"):])
+			msg := strings.TrimSpace(line[:idx])
+			msg = strings.TrimPrefix(msg, "nginx:")
+			msg = strings.TrimSpace(msg)
+			if lineNo, err := strconv.Atoi(num); err == nil {
+				if reported[lineNo] {
+					continue
+				}
+				text := ""
+				if lineNo >= 1 && lineNo <= len(lines) {
+					text = strings.TrimSpace(lines[lineNo-1])
+				}
+				findings = append(findings, Finding{
+					Line:    lineNo,
+					Text:    text,
+					Message: "nginx: " + msg,
+				})
+				continue
+			}
+		}
+
+		findings = append(findings, Finding{
+			Text:    line,
+			Message: "reported by nginx -t",
 		})
 	}
 	return findings
