@@ -76,7 +76,7 @@ func main() {
 	case "sshd":
 		structured = checkSSHD(strings.Split(string(data), "\n"))
 	case "systemd":
-		findings = checkSystemd(strings.Split(string(data), "\n"))
+		structured = checkSystemd(strings.Split(string(data), "\n"))
 	case "nginx":
 		findings = checkNginx(strings.Split(string(data), "\n"))
 	default:

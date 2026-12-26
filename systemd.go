@@ -60,8 +60,8 @@ var systemdSections = map[string]map[string]bool{
 	"Swap":      set("What", "Priority", "Options", "TimeoutSec"),
 }
 
-func checkSystemd(lines []string) []string {
-	var findings []string
+func checkSystemd(lines []string) []Finding {
+	var findings []Finding
 	section := ""
 	for i, raw := range lines {
 		lineNo := i + 1
@@ -72,51 +72,63 @@ func checkSystemd(lines []string) []string {
 		}
 		if strings.HasPrefix(trimmed, "[") {
 			if !strings.HasSuffix(trimmed, "]") {
-				findings = append(findings, fmt.Sprintf(
-					"%d# %s\n   malformed section header", lineNo, trimmed))
+				findings = append(findings, Finding{
+					Line: lineNo, Text: trimmed,
+					Message: "malformed section header",
+				})
 				continue
 			}
 			section = strings.TrimSpace(trimmed[1 : len(trimmed)-1])
 			if _, ok := systemdSections[section]; !ok {
-				msg := fmt.Sprintf("%d# %s\n   unknown section %q",
-					lineNo, trimmed, section)
-				if s := suggest(section, systemdSectionNames()); s != "" {
-					msg += fmt.Sprintf("\n   suggestion: change %q to %q", section, s)
+				finding := Finding{
+					Line: lineNo, Text: trimmed,
+					Message: fmt.Sprintf("unknown section %q", section),
 				}
-				findings = append(findings, msg)
+				if s := suggest(section, systemdSectionNames()); s != "" {
+					finding.Suggestion = fmt.Sprintf("change %q to %q", section, s)
+				}
+				findings = append(findings, finding)
 			}
 			continue
 		}
 		key, value, found := strings.Cut(trimmed, "=")
 		if !found {
-			findings = append(findings, fmt.Sprintf(
-				"%d# %s\n   line is not in Key=Value format", lineNo, trimmed))
+			findings = append(findings, Finding{
+				Line: lineNo, Text: trimmed,
+				Message: "line is not in Key=Value format",
+			})
 			continue
 		}
 		key = strings.TrimSpace(key)
 		value = strings.TrimSpace(value)
 		if section == "" {
-			findings = append(findings, fmt.Sprintf(
-				"%d# %s\n   key %q is outside any section", lineNo, trimmed, key))
+			findings = append(findings, Finding{
+				Line: lineNo, Text: trimmed,
+				Message: fmt.Sprintf("key %q is outside any section", key),
+			})
 			continue
 		}
 		keys, known := systemdSections[section]
 		if known && !keys[key] {
-			msg := fmt.Sprintf("%d# %s\n   unknown key %q in section [%s]",
-				lineNo, trimmed, key, section)
-			if s := suggest(key, mapKeys(keys)); s != "" {
-				msg += fmt.Sprintf("\n   suggestion: change %q to %q", key, s)
+			finding := Finding{
+				Line: lineNo, Text: trimmed,
+				Message: fmt.Sprintf("unknown key %q in section [%s]", key, section),
 			}
-			findings = append(findings, msg)
+			if s := suggest(key, mapKeys(keys)); s != "" {
+				finding.Suggestion = fmt.Sprintf("change %q to %q", key, s)
+			}
+			findings = append(findings, finding)
 			continue
 		}
 		if strings.HasPrefix(key, "Exec") && value != "" {
 			cmd := strings.Fields(value)[0]
 			cmd = strings.TrimLeft(cmd, "-+!@: ")
 			if !strings.HasPrefix(cmd, "/") {
-				findings = append(findings, fmt.Sprintf(
-					"%d# %s\n   %s needs an absolute path, %q is relative\n   suggestion: use the full path, for example /usr/bin/%s",
-					lineNo, trimmed, key, cmd, cmd))
+				findings = append(findings, Finding{
+					Line: lineNo, Text: trimmed,
+					Message:    fmt.Sprintf("%s needs an absolute path, %q is relative", key, cmd),
+					Suggestion: fmt.Sprintf("use the full path, for example /usr/bin/%s", cmd),
+				})
 			}
 		}
 		if key == "Restart" {
@@ -124,9 +136,10 @@ func checkSystemd(lines []string) []string {
 			case "no", "always", "on-success", "on-failure",
 				"on-abnormal", "on-abort", "on-watchdog":
 			default:
-				findings = append(findings, fmt.Sprintf(
-					"%d# %s\n   Restart only accepts no, always, on-success, on-failure, on-abnormal, on-abort or on-watchdog",
-					lineNo, trimmed))
+				findings = append(findings, Finding{
+					Line: lineNo, Text: trimmed,
+					Message: "Restart only accepts no, always, on-success, on-failure, on-abnormal, on-abort or on-watchdog",
+				})
 			}
 		}
 		if key == "Type" && section == "Service" {
@@ -134,9 +147,10 @@ func checkSystemd(lines []string) []string {
 			case "simple", "exec", "forking", "oneshot", "dbus",
 				"notify", "notify-reload", "idle":
 			default:
-				findings = append(findings, fmt.Sprintf(
-					"%d# %s\n   Type only accepts simple, exec, forking, oneshot, dbus, notify, notify-reload or idle",
-					lineNo, trimmed))
+				findings = append(findings, Finding{
+					Line: lineNo, Text: trimmed,
+					Message: "Type only accepts simple, exec, forking, oneshot, dbus, notify, notify-reload or idle",
+				})
 			}
 		}
 	}
