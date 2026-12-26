@@ -23,7 +23,6 @@ func main() {
 
 	args := os.Args[1:]
 	format := ""
-	fix := false
 	var positional []string
 
 	for i := 0; i < len(args); i++ {
@@ -31,8 +30,6 @@ func main() {
 		case args[i] == "--format" && i+1 < len(args):
 			format = strings.ToLower(args[i+1])
 			i++
-		case args[i] == "--fix":
-			fix = true
 		case strings.HasPrefix(args[i], "--"):
 			fmt.Println("unknown option:", args[i])
 			fmt.Println("try: lfce --help")
@@ -43,7 +40,7 @@ func main() {
 	}
 
 	if len(positional) != 1 {
-		fmt.Println("usage: lfce [--format FORMAT] [--fix] <config-file>")
+		fmt.Println("usage: lfce [--format FORMAT] <config-file>")
 		fmt.Println("formats: hyprland, lua, json, toml, ini, env")
 		os.Exit(2)
 	}
@@ -80,20 +77,6 @@ func main() {
 		fmt.Printf("unsupported format %q: lfce cannot check this file yet\n", format)
 		fmt.Println("hint: force a checker with --format hyprland or --format json")
 		os.Exit(2)
-	}
-
-	if fix && len(findings) > 0 {
-		var changed int
-		findings, changed, err = applyFixes(path, data, findings)
-		if err != nil {
-			fmt.Println("failed to fix config:", err)
-			os.Exit(2)
-		}
-		if changed > 0 {
-			fmt.Printf("fixed %d error(s) in %s\n", changed, path)
-		} else {
-			fmt.Println("no unambiguous fixes available")
-		}
 	}
 
 	if len(findings) == 0 {
@@ -300,14 +283,13 @@ func distance(a, b string) int {
 func printHelp() {
 	fmt.Println("lfce - Look For Configuration Errors")
 	fmt.Println()
-	fmt.Println("usage: lfce [--format <format>] [--fix] <config-file>")
+	fmt.Println("usage: lfce [--format <format>] <config-file>")
 	fmt.Println()
 	fmt.Println("formats: hyprland, lua, json, toml, ini, env")
 	fmt.Println("The format is detected from the file name when --format is not given.")
 	fmt.Println()
 	fmt.Println("options:")
 	fmt.Println("  --format <format>  force a checker instead of auto-detecting")
-	fmt.Println("  --fix              fix unambiguous typos, with a .bak backup")
 	fmt.Println("  --version, -v      print version")
 	fmt.Println("  --help, -h         print this help")
 	fmt.Println()
