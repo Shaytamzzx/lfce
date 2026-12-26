@@ -67,7 +67,7 @@ func main() {
 	case "env":
 		structured = checkEnv(strings.Split(string(data), "\n"))
 	case "toml":
-		structured = checkTOML(strings.Split(string(data), "\n"))
+		structured = checkTOML(data)
 	case "lua":
 		structured = checkLua(strings.Split(string(data), "\n"))
 	case "yaml":
