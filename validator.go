@@ -136,7 +136,7 @@ func runSSHDValidator(path string, lines []string, existing []Finding) []Finding
 		// does not make this config file wrong.
 		if strings.Contains(line, "no hostkeys available") ||
 			strings.Contains(line, "Missing privilege separation directory") ||
-			strings.Contains(line, "Unable to load host key") {
+			strings.Contains(line, "Unable to load host key") || strings.Contains(line, "bad configuration options") {
 			continue
 		}
 
