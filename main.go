@@ -64,9 +64,9 @@ func main() {
 	case "json":
 		structured = checkJSON(data)
 	case "ini":
-		findings = checkINI(strings.Split(string(data), "\n"))
+		structured = checkINI(strings.Split(string(data), "\n"))
 	case "env":
-		findings = checkEnv(strings.Split(string(data), "\n"))
+		structured = checkEnv(strings.Split(string(data), "\n"))
 	case "toml":
 		findings = checkTOML(strings.Split(string(data), "\n"))
 	case "lua":

@@ -7,8 +7,8 @@ import (
 
 // checkINI validates INI syntax: [sections], key = value lines,
 // duplicate keys inside a section.
-func checkINI(lines []string) []string {
-	var findings []string
+func checkINI(lines []string) []Finding {
+	var findings []Finding
 	section := ""
 	seenKeys := map[string]int{}
 	seenSections := map[string]int{}
@@ -22,21 +22,25 @@ func checkINI(lines []string) []string {
 
 		if strings.HasPrefix(trimmed, "[") {
 			if !strings.HasSuffix(trimmed, "]") || len(trimmed) < 3 {
-				findings = append(findings, fmt.Sprintf(
-					"%d# %s\n   malformed section header, expected [name]",
-					i+1, trimmed))
+				findings = append(findings, Finding{
+					Line: i + 1, Text: trimmed,
+					Message: "malformed section header, expected [name]",
+				})
 				continue
 			}
 			section = strings.TrimSpace(trimmed[1 : len(trimmed)-1])
 			if section == "" {
-				findings = append(findings, fmt.Sprintf(
-					"%d# %s\n   empty section name", i+1, trimmed))
+				findings = append(findings, Finding{
+					Line: i + 1, Text: trimmed,
+					Message: "empty section name",
+				})
 				continue
 			}
 			if first, dup := seenSections[section]; dup {
-				findings = append(findings, fmt.Sprintf(
-					"%d# %s\n   duplicate section [%s] (first defined on line %d)",
-					i+1, trimmed, section, first))
+				findings = append(findings, Finding{
+					Line: i + 1, Text: trimmed,
+					Message: fmt.Sprintf("duplicate section [%s] (first defined on line %d)", section, first),
+				})
 			} else {
 				seenSections[section] = i + 1
 			}
@@ -45,13 +49,17 @@ func checkINI(lines []string) []string {
 
 		key, _, ok := splitKeyValue(trimmed)
 		if !ok {
-			findings = append(findings, fmt.Sprintf(
-				"%d# %s\n   line is not in key = value format", i+1, trimmed))
+			findings = append(findings, Finding{
+				Line: i + 1, Text: trimmed,
+				Message: "line is not in key = value format",
+			})
 			continue
 		}
 		if key == "" {
-			findings = append(findings, fmt.Sprintf(
-				"%d# %s\n   empty key", i+1, trimmed))
+			findings = append(findings, Finding{
+				Line: i + 1, Text: trimmed,
+				Message: "empty key",
+			})
 			continue
 		}
 
@@ -61,9 +69,11 @@ func checkINI(lines []string) []string {
 			if section != "" {
 				where = fmt.Sprintf("in section [%s]", section)
 			}
-			findings = append(findings, fmt.Sprintf(
-				"%d# %s\n   duplicate key %q %s (first defined on line %d)\n   suggestion: remove one of them; the later value usually wins",
-				i+1, trimmed, key, where, first))
+			findings = append(findings, Finding{
+				Line: i + 1, Text: trimmed,
+				Message:    fmt.Sprintf("duplicate key %q %s (first defined on line %d)", key, where, first),
+				Suggestion: "remove one of them; the later value usually wins",
+			})
 		} else {
 			seenKeys[id] = i + 1
 		}
@@ -74,8 +84,8 @@ func checkINI(lines []string) []string {
 
 // checkEnv validates .env syntax: KEY=value lines, legal variable
 // names, duplicate keys, unquoted values containing spaces.
-func checkEnv(lines []string) []string {
-	var findings []string
+func checkEnv(lines []string) []Finding {
+	var findings []Finding
 	seen := map[string]int{}
 
 	for i, line := range lines {
@@ -87,20 +97,25 @@ func checkEnv(lines []string) []string {
 
 		key, value, ok := splitKeyValue(trimmed)
 		if !ok {
-			findings = append(findings, fmt.Sprintf(
-				"%d# %s\n   line is not in KEY=value format", i+1, trimmed))
+			findings = append(findings, Finding{
+				Line: i + 1, Text: trimmed,
+				Message: "line is not in KEY=value format",
+			})
 			continue
 		}
 		if !validEnvName(key) {
-			findings = append(findings, fmt.Sprintf(
-				"%d# %s\n   invalid variable name %q: use letters, digits and underscores, and do not start with a digit",
-				i+1, trimmed, key))
+			findings = append(findings, Finding{
+				Line: i + 1, Text: trimmed,
+				Message: fmt.Sprintf("invalid variable name %q: use letters, digits and underscores, and do not start with a digit", key),
+			})
 			continue
 		}
 		if first, dup := seen[key]; dup {
-			findings = append(findings, fmt.Sprintf(
-				"%d# %s\n   duplicate variable %q (first defined on line %d)\n   suggestion: remove one of them; the later value usually wins",
-				i+1, trimmed, key, first))
+			findings = append(findings, Finding{
+				Line: i + 1, Text: trimmed,
+				Message:    fmt.Sprintf("duplicate variable %q (first defined on line %d)", key, first),
+				Suggestion: "remove one of them; the later value usually wins",
+			})
 		} else {
 			seen[key] = i + 1
 		}
@@ -110,9 +125,11 @@ func checkEnv(lines []string) []string {
 			((v[0] == '"' && v[len(v)-1] == '"') ||
 				(v[0] == '\'' && v[len(v)-1] == '\''))
 		if !quoted && strings.Contains(v, " ") {
-			findings = append(findings, fmt.Sprintf(
-				"%d# %s\n   value contains spaces but is not quoted\n   suggestion: wrap it in quotes, e.g. %s=\"%s\"",
-				i+1, trimmed, key, v))
+			findings = append(findings, Finding{
+				Line: i + 1, Text: trimmed,
+				Message:    "value contains spaces but is not quoted",
+				Suggestion: fmt.Sprintf("wrap it in quotes, e.g. %s=%q", key, v),
+			})
 		}
 	}
 

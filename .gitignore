@@ -23,3 +23,5 @@ bersih-nginx.conf
 karakter.yaml
 karakter.yaml
 bersih.json
+bersih.ini
+bersih.env
