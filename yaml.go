@@ -1,121 +1,94 @@
 package main
 
 import (
+	"bytes"
 	"fmt"
+	"io"
+	"strconv"
 	"strings"
+
+	"gopkg.in/yaml.v3"
 )
 
-type yamlFrame struct {
-	indent int
-	keys   map[string]int
-}
+// checkYAML uses the yaml.v3 parser, the same YAML engine used by
+// Kubernetes and Docker, instead of judging YAML grammar ourselves.
+// On top of parsing, lfce still reports duplicate keys, which the
+// parser accepts silently but which are almost always a mistake
+// in a config file.
+func checkYAML(data []byte) []Finding {
+	lines := strings.Split(string(data), "\n")
+	dec := yaml.NewDecoder(bytes.NewReader(data))
 
-func checkYAML(lines []string) []Finding {
 	var findings []Finding
-	var stack []yamlFrame
-	prevIndent := 0
-	prevWasKey := false
-
-	for i, raw := range lines {
-		lineNo := i + 1
-		trimmed := strings.TrimSpace(raw)
-		if trimmed == "" || strings.HasPrefix(trimmed, "#") ||
-			trimmed == "---" || trimmed == "..." {
-			continue
+	for {
+		var doc yaml.Node
+		err := dec.Decode(&doc)
+		if err == io.EOF {
+			break
 		}
-
-		indent := 0
-		hasTab := false
-		for _, r := range raw {
-			if r == ' ' {
-				indent++
-			} else if r == '\t' {
-				hasTab = true
-				indent++
-			} else {
-				break
-			}
+		if err != nil {
+			findings = append(findings, yamlErrorFinding(err, lines))
+			break
 		}
-		if hasTab {
-			findings = append(findings, Finding{
-				Line: lineNo, Text: trimmed,
-				Message:    "tab used for indentation, YAML forbids tabs",
-				Suggestion: "replace tabs with spaces",
-			})
-			continue
-		}
-
-		content := trimmed
-		effectiveIndent := indent
-		isList := content == "-" || strings.HasPrefix(content, "- ")
-		if isList {
-			content = strings.TrimSpace(strings.TrimPrefix(content, "-"))
-			effectiveIndent = indent + 2
-			for len(stack) > 0 && stack[len(stack)-1].indent >= effectiveIndent {
-				stack = stack[:len(stack)-1]
-			}
-			if content == "" {
-				prevIndent = effectiveIndent
-				prevWasKey = true
-				continue
-			}
-		}
-
-		key, ok := yamlKey(content)
-		if !ok {
-			if !isList {
-				findings = append(findings, Finding{
-					Line: lineNo, Text: trimmed,
-					Message: "line is not in key: value format",
-				})
-			}
-			prevIndent = effectiveIndent
-			prevWasKey = false
-			continue
-		}
-
-		if effectiveIndent > prevIndent && !prevWasKey && !isList {
-			findings = append(findings, Finding{
-				Line: lineNo, Text: trimmed,
-				Message: "unexpected indentation, this line has no parent key",
-			})
-		}
-
-		for len(stack) > 0 && stack[len(stack)-1].indent > effectiveIndent {
-			stack = stack[:len(stack)-1]
-		}
-		if len(stack) == 0 || stack[len(stack)-1].indent < effectiveIndent {
-			stack = append(stack, yamlFrame{indent: effectiveIndent, keys: map[string]int{}})
-		}
-		frame := &stack[len(stack)-1]
-		if first, dup := frame.keys[key]; dup {
-			findings = append(findings, Finding{
-				Line: lineNo, Text: trimmed,
-				Message: fmt.Sprintf("duplicate key %q, first defined on line %d", key, first),
-			})
-		} else {
-			frame.keys[key] = lineNo
-		}
-
-		prevIndent = effectiveIndent
-		prevWasKey = true
+		findings = append(findings, yamlDuplicateKeys(&doc, lines)...)
 	}
 	return findings
 }
 
-func yamlKey(content string) (string, bool) {
-	var key string
-	if idx := strings.Index(content, ": "); idx >= 0 {
-		key = content[:idx]
-	} else if strings.HasSuffix(content, ":") {
-		key = strings.TrimSuffix(content, ":")
-	} else {
-		return "", false
+func yamlErrorFinding(err error, lines []string) Finding {
+	msg := err.Error()
+	// Parser errors look like: yaml: line 4: found character '\t' ...
+	lineNo := 0
+	if rest, ok := strings.CutPrefix(msg, "yaml: line "); ok {
+		if num, _, found := strings.Cut(rest, ":"); found {
+			if n, convErr := strconv.Atoi(strings.TrimSpace(num)); convErr == nil {
+				lineNo = n
+			}
+		}
 	}
-	key = strings.TrimSpace(key)
-	key = strings.Trim(key, "\"'")
-	if key == "" || strings.ContainsAny(key, "{}[],") {
-		return "", false
+	text := ""
+	if lineNo >= 1 && lineNo <= len(lines) {
+		text = strings.TrimSpace(lines[lineNo-1])
 	}
-	return key, true
+	return Finding{
+		Line:    lineNo,
+		Text:    text,
+		Message: "invalid YAML: " + msg,
+	}
+}
+
+func yamlDuplicateKeys(node *yaml.Node, lines []string) []Finding {
+	if node == nil {
+		return nil
+	}
+	var findings []Finding
+	if node.Kind == yaml.MappingNode {
+		seen := map[string]int{}
+		for i := 0; i+1 < len(node.Content); i += 2 {
+			key := node.Content[i]
+			name := key.Value
+			// Merge keys (<<) may repeat on purpose.
+			if name == "<<" {
+				continue
+			}
+			if first, dup := seen[name]; dup {
+				text := ""
+				if key.Line >= 1 && key.Line <= len(lines) {
+					text = strings.TrimSpace(lines[key.Line-1])
+				}
+				findings = append(findings, Finding{
+					Line:    key.Line,
+					Column:  key.Column,
+					Text:    text,
+					Message: fmt.Sprintf("duplicate key %q, first defined on line %d", name, first),
+				})
+			} else {
+				seen[name] = key.Line
+			}
+		}
+	}
+	for _, child := range node.Content {
+		findings = append(findings, yamlDuplicateKeys(child, lines)...)
+	}
+	return findings
 }

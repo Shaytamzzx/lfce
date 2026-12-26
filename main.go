@@ -71,7 +71,7 @@ func main() {
 	case "lua":
 		structured = checkLua(strings.Split(string(data), "\n"))
 	case "yaml":
-		structured = checkYAML(strings.Split(string(data), "\n"))
+		structured = checkYAML(data)
 	case "sshd":
 		structured = checkSSHD(strings.Split(string(data), "\n"))
 	case "systemd":
