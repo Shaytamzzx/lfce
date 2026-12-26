@@ -158,15 +158,17 @@ func checkHyprland(lines []string) []Finding {
 				known = true
 			}
 
+			// Only flag section names that look like typos. A
+			// completely unknown section may come from a newer
+			// Hyprland version or a plugin.
 			if parentKnown && !known {
-				finding := Finding{
-					Line: lineNo, Text: trimmed,
-					Message: fmt.Sprintf("unknown section %q", name),
-				}
 				if suggestion := suggest(name, hyprlandSectionCandidates()); suggestion != "" {
-					finding.Suggestion = fmt.Sprintf("change %q to %q", name, suggestion)
+					findings = append(findings, Finding{
+						Line: lineNo, Text: trimmed,
+						Message:    fmt.Sprintf("possible typo: unknown section %q", name),
+						Suggestion: fmt.Sprintf("change %q to %q", name, suggestion),
+					})
 				}
-				findings = append(findings, finding)
 			}
 
 			sectionStack = append(sectionStack, name)
@@ -200,14 +202,13 @@ func checkHyprland(lines []string) []Finding {
 			if hyprlandKeywords[key] || isHyprlandBindKeyword(key) {
 				continue
 			}
-			finding := Finding{
-				Line: lineNo, Text: trimmed,
-				Message: fmt.Sprintf("unknown keyword %q", key),
-			}
 			if suggestion := suggest(key, hyprlandKeywordCandidates()); suggestion != "" {
-				finding.Suggestion = fmt.Sprintf("change %q to %q", key, suggestion)
+				findings = append(findings, Finding{
+					Line: lineNo, Text: trimmed,
+					Message:    fmt.Sprintf("possible typo: unknown keyword %q", key),
+					Suggestion: fmt.Sprintf("change %q to %q", key, suggestion),
+				})
 			}
-			findings = append(findings, finding)
 			continue
 		}
 
@@ -227,14 +228,13 @@ func checkHyprland(lines []string) []Finding {
 			continue
 		}
 
-		finding := Finding{
-			Line: lineNo, Text: trimmed,
-			Message: fmt.Sprintf("unknown key %q in section %q", keyName, keySection),
-		}
 		if suggestion := suggest(keyName, mapKeys(knownKeys)); suggestion != "" {
-			finding.Suggestion = fmt.Sprintf("change %q to %q", keyName, suggestion)
+			findings = append(findings, Finding{
+				Line: lineNo, Text: trimmed,
+				Message:    fmt.Sprintf("possible typo: unknown key %q in section %q", keyName, keySection),
+				Suggestion: fmt.Sprintf("change %q to %q", keyName, suggestion),
+			})
 		}
-		findings = append(findings, finding)
 	}
 
 	return findings
