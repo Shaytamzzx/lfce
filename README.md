@@ -44,11 +44,7 @@ Download pre-built binary (no Go required)
 
 ## Usage
 
-    lfce ~/.config/hypr/hyprland.conf
-    lfce config.json
-    lfce settings.toml
-    lfce app.ini
-    lfce .env
+    lfce webview.json
 
 Example report:
 
