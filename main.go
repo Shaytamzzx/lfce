@@ -44,7 +44,7 @@ func main() {
 
 	if len(positional) != 1 {
 		fmt.Println("usage: lfce [--format FORMAT] [--fix] <config-file>")
-		fmt.Println("formats: hyprland, json, toml, ini, env")
+		fmt.Println("formats: hyprland, lua, json, toml, ini, env")
 		os.Exit(2)
 	}
 
@@ -74,6 +74,8 @@ func main() {
 		findings = checkEnv(strings.Split(string(data), "\n"))
 	case "toml":
 		findings = checkTOML(strings.Split(string(data), "\n"))
+	case "lua":
+		findings = checkLua(strings.Split(string(data), "\n"))
 	default:
 		fmt.Printf("unsupported format %q: lfce cannot check this file yet\n", format)
 		fmt.Println("hint: force a checker with --format hyprland or --format json")
@@ -112,6 +114,8 @@ func detectFormat(path string) string {
 	lowerPath := strings.ToLower(path)
 
 	switch {
+	case strings.HasSuffix(base, ".lua"):
+		return "lua"
 	case base == "hyprland.conf" || strings.Contains(lowerPath, "/hypr/"):
 		return "hyprland"
 	case base == ".env" || strings.HasPrefix(base, ".env.") || strings.HasSuffix(base, ".env"):
@@ -298,7 +302,7 @@ func printHelp() {
 	fmt.Println()
 	fmt.Println("usage: lfce [--format <format>] [--fix] <config-file>")
 	fmt.Println()
-	fmt.Println("formats: hyprland, json, toml, ini, env")
+	fmt.Println("formats: hyprland, lua, json, toml, ini, env")
 	fmt.Println("The format is detected from the file name when --format is not given.")
 	fmt.Println()
 	fmt.Println("options:")
