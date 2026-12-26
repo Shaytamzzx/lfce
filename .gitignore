@@ -20,3 +20,4 @@ app.service
 bersih.service
 nginx.conf
 bersih-nginx.conf
+karakter.yaml

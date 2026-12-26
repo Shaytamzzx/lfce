@@ -50,9 +50,6 @@ func main() {
 		format = detectFormat(path)
 	}
 
-	fmt.Println("checking config:", path)
-	fmt.Println("format:", format)
-
 	data, err := os.ReadFile(path)
 	if err != nil {
 		fmt.Println("failed to read config:", err)
@@ -87,17 +84,11 @@ func main() {
 		os.Exit(2)
 	}
 
-	if len(findings) == 0 {
-		fmt.Printf("success: no errors found in %s\n", path)
-		return
+	findings = append(scanCharacters(data), findings...)
+	printReport(path, format, findings)
+	if len(findings) > 0 {
+		os.Exit(1)
 	}
-
-	fmt.Printf("found %d error(s) in %s\n", len(findings), path)
-	fmt.Printf("# %s\n", path)
-	for _, finding := range findings {
-		fmt.Println(finding)
-	}
-	os.Exit(1)
 }
 
 func detectFormat(path string) string {
