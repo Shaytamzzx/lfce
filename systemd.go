@@ -80,14 +80,14 @@ func checkSystemd(lines []string) []Finding {
 			}
 			section = strings.TrimSpace(trimmed[1 : len(trimmed)-1])
 			if _, ok := systemdSections[section]; !ok {
-				finding := Finding{
-					Line: lineNo, Text: trimmed,
-					Message: fmt.Sprintf("unknown section %q", section),
-				}
+				// Same rule for section names: only flag likely typos.
 				if s := suggest(section, systemdSectionNames()); s != "" {
-					finding.Suggestion = fmt.Sprintf("change %q to %q", section, s)
+					findings = append(findings, Finding{
+						Line: lineNo, Text: trimmed,
+						Message:    fmt.Sprintf("possible typo: unknown section %q", section),
+						Suggestion: fmt.Sprintf("change %q to %q", section, s),
+					})
 				}
-				findings = append(findings, finding)
 			}
 			continue
 		}
@@ -110,14 +110,15 @@ func checkSystemd(lines []string) []Finding {
 		}
 		keys, known := systemdSections[section]
 		if known && !keys[key] {
-			finding := Finding{
-				Line: lineNo, Text: trimmed,
-				Message: fmt.Sprintf("unknown key %q in section [%s]", key, section),
-			}
+			// Only flag keys that look like typos. A completely
+			// unknown key may be a newer systemd option.
 			if s := suggest(key, mapKeys(keys)); s != "" {
-				finding.Suggestion = fmt.Sprintf("change %q to %q", key, s)
+				findings = append(findings, Finding{
+					Line: lineNo, Text: trimmed,
+					Message:    fmt.Sprintf("possible typo: unknown key %q in section [%s]", key, section),
+					Suggestion: fmt.Sprintf("change %q to %q", key, s),
+				})
 			}
-			findings = append(findings, finding)
 			continue
 		}
 		if strings.HasPrefix(key, "Exec") && value != "" {
