@@ -78,7 +78,7 @@ func main() {
 	case "systemd":
 		structured = checkSystemd(strings.Split(string(data), "\n"))
 	case "nginx":
-		findings = checkNginx(strings.Split(string(data), "\n"))
+		structured = checkNginx(strings.Split(string(data), "\n"))
 	default:
 		fmt.Printf("unsupported format %q: lfce cannot check this file yet\n", format)
 		fmt.Println("hint: force a checker with --format hyprland or --format json")

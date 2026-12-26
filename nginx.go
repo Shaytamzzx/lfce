@@ -61,8 +61,8 @@ var nginxBlockDirectives = set(
 	"match", "keyval_zone",
 )
 
-func checkNginx(lines []string) []string {
-	var findings []string
+func checkNginx(lines []string) []Finding {
+	var findings []Finding
 	depth := 0
 	for i, raw := range lines {
 		lineNo := i + 1
@@ -76,9 +76,10 @@ func checkNginx(lines []string) []string {
 		if line == "}" {
 			depth--
 			if depth < 0 {
-				findings = append(findings, fmt.Sprintf(
-					"%d# %s\n   closing brace without a matching opening brace",
-					lineNo, line))
+				findings = append(findings, Finding{
+					Line: lineNo, Text: line,
+					Message: "closing brace without a matching opening brace",
+				})
 				depth = 0
 			}
 			continue
@@ -91,30 +92,36 @@ func checkNginx(lines []string) []string {
 		}
 		if !nginxDirectives[directive] {
 			if s := suggest(directive, mapKeys(nginxDirectives)); s != "" {
-				findings = append(findings, fmt.Sprintf(
-					"%d# %s\n   unknown directive %q\n   suggestion: change %q to %q",
-					lineNo, line, directive, directive, s))
+				findings = append(findings, Finding{
+					Line: lineNo, Text: line,
+					Message:    fmt.Sprintf("unknown directive %q", directive),
+					Suggestion: fmt.Sprintf("change %q to %q", directive, s),
+				})
 			}
 			continue
 		}
 		if nginxBlockDirectives[directive] {
 			if !opens {
-				findings = append(findings, fmt.Sprintf(
-					"%d# %s\n   %s opens a block and needs { at the end of the line",
-					lineNo, line, directive))
+				findings = append(findings, Finding{
+					Line: lineNo, Text: line,
+					Message: fmt.Sprintf("%s opens a block and needs { at the end of the line", directive),
+				})
 			}
 			continue
 		}
 		if !strings.HasSuffix(line, ";") && !opens {
-			findings = append(findings, fmt.Sprintf(
-				"%d# %s\n   missing semicolon at the end of the directive\n   suggestion: add ; at the end",
-				lineNo, line))
+			findings = append(findings, Finding{
+				Line: lineNo, Text: line,
+				Message:    "missing semicolon at the end of the directive",
+				Suggestion: "add ; at the end",
+			})
 		}
 	}
 	if depth > 0 {
-		findings = append(findings, fmt.Sprintf(
-			"%d# end of file\n   %d block(s) never closed, missing }",
-			len(lines), depth))
+		findings = append(findings, Finding{
+			Line: len(lines), Text: "end of file",
+			Message: fmt.Sprintf("%d block(s) never closed, missing }", depth),
+		})
 	}
 	return findings
 }
