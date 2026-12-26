@@ -19,8 +19,8 @@ var (
 
 // checkTOML validates TOML structure: tables, key = value pairs,
 // duplicate keys/tables, and value syntax.
-func checkTOML(lines []string) []string {
-	var findings []string
+func checkTOML(lines []string) []Finding {
+	var findings []Finding
 	seenKeys := map[string]int{}
 	seenTables := map[string]int{}
 	arrayCounts := map[string]int{}
@@ -73,15 +73,18 @@ func checkTOML(lines []string) []string {
 			} else if !arrayTable && strings.HasSuffix(logical, "]") {
 				inner = logical[1 : len(logical)-1]
 			} else {
-				findings = append(findings, fmt.Sprintf(
-					"%d# %s\n   malformed table header, expected [name] or [[name]]",
-					lineNo, logical))
+				findings = append(findings, Finding{
+					Line: lineNo, Text: logical,
+					Message: "malformed table header, expected [name] or [[name]]",
+				})
 				continue
 			}
 			name, ok := parseTOMLKeyPath(inner)
 			if !ok {
-				findings = append(findings, fmt.Sprintf(
-					"%d# %s\n   invalid table name %q", lineNo, logical, inner))
+				findings = append(findings, Finding{
+					Line: lineNo, Text: logical,
+					Message: fmt.Sprintf("invalid table name %q", inner),
+				})
 				continue
 			}
 			table = name
@@ -91,9 +94,10 @@ func checkTOML(lines []string) []string {
 			} else {
 				scope = name
 				if first, dup := seenTables[name]; dup {
-					findings = append(findings, fmt.Sprintf(
-						"%d# %s\n   duplicate table [%s] (first defined on line %d)",
-						lineNo, logical, name, first))
+					findings = append(findings, Finding{
+						Line: lineNo, Text: logical,
+						Message: fmt.Sprintf("duplicate table [%s] (first defined on line %d)", name, first),
+					})
 				} else {
 					seenTables[name] = lineNo
 				}
@@ -104,15 +108,18 @@ func checkTOML(lines []string) []string {
 		// key = value
 		eq := indexOutsideQuotes(logical, '=')
 		if eq < 0 {
-			findings = append(findings, fmt.Sprintf(
-				"%d# %s\n   line is not in key = value format", lineNo, logical))
+			findings = append(findings, Finding{
+				Line: lineNo, Text: logical,
+				Message: "line is not in key = value format",
+			})
 			continue
 		}
 		key, ok := parseTOMLKeyPath(logical[:eq])
 		if !ok {
-			findings = append(findings, fmt.Sprintf(
-				"%d# %s\n   invalid key %q", lineNo, logical,
-				strings.TrimSpace(logical[:eq])))
+			findings = append(findings, Finding{
+				Line: lineNo, Text: logical,
+				Message: fmt.Sprintf("invalid key %q", strings.TrimSpace(logical[:eq])),
+			})
 			continue
 		}
 		value := strings.TrimSpace(logical[eq+1:])
@@ -123,23 +130,26 @@ func checkTOML(lines []string) []string {
 			if table != "" {
 				where = fmt.Sprintf("in table [%s]", table)
 			}
-			findings = append(findings, fmt.Sprintf(
-				"%d# %s\n   duplicate key %q %s (first defined on line %d)",
-				lineNo, logical, key, where, first))
+			findings = append(findings, Finding{
+				Line: lineNo, Text: logical,
+				Message: fmt.Sprintf("duplicate key %q %s (first defined on line %d)", key, where, first),
+			})
 		} else {
 			seenKeys[id] = lineNo
 		}
 
 		if msg := validateTOMLValue(value); msg != "" {
-			findings = append(findings, fmt.Sprintf(
-				"%d# %s\n   %s", lineNo, logical, msg))
+			findings = append(findings, Finding{
+				Line: lineNo, Text: logical, Message: msg,
+			})
 		}
 	}
 
 	if strings.TrimSpace(pending) != "" {
-		findings = append(findings, fmt.Sprintf(
-			"%d# %s\n   unexpected end of file: a string, array, or inline table is not closed",
-			pendingLine, strings.TrimSpace(pending)))
+		findings = append(findings, Finding{
+			Line: pendingLine, Text: strings.TrimSpace(pending),
+			Message: "unexpected end of file: a string, array, or inline table is not closed",
+		})
 	}
 
 	return findings
