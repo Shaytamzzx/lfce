@@ -12,13 +12,12 @@ My Linktree: https://linktr.ee/haytamzzx
 
 ## Supported formats
 
-| Format | Detected from | What it catches |
-| --- | --- | --- |
-| Hyprland | `hyprland.conf`, `~/.config/hypr/` | unknown sections/keys/keywords with spelling suggestions, malformed lines |
-| JSON | `.json`, `.jsonc` | syntax errors with line/column, duplicate keys, trailing data |
-| TOML | `.toml` | duplicate keys/tables, unquoted strings, invalid booleans and values |
-| INI | `.ini` | duplicate keys/sections, malformed lines and section headers |
-| .env | `.env` | duplicate variables, illegal names, unquoted values with spaces |
+## lua
+## json
+## toml
+## ini
+## env/hypr
+
 
 The format is detected from the file name. If lfce does not
 recognize a file, it says so instead of guessing. Force a checker
