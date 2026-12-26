@@ -94,7 +94,7 @@ func checkNginx(lines []string) []Finding {
 			if s := suggest(directive, mapKeys(nginxDirectives)); s != "" {
 				findings = append(findings, Finding{
 					Line: lineNo, Text: line,
-					Message:    fmt.Sprintf("unknown directive %q", directive),
+					Message:    fmt.Sprintf("possible typo: unknown directive %q", directive),
 					Suggestion: fmt.Sprintf("change %q to %q", directive, s),
 				})
 			}

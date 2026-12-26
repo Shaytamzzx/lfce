@@ -73,7 +73,7 @@ func checkLua(lines []string) []Finding {
 				continue
 			}
 			if suggestion := suggestLuaName(name); suggestion != "" {
-				add(lineNo, fmt.Sprintf("unknown hl.%s, suggestion: change %q to %q", name, "hl."+name, "hl."+suggestion))
+				add(lineNo, fmt.Sprintf("possible typo: unknown hl.%s, suggestion: change %q to %q", name, "hl."+name, "hl."+suggestion))
 			}
 		}
 
