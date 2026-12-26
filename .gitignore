@@ -26,3 +26,4 @@ bersih.json
 bersih.ini
 bersih.env
 bersih.toml
+.local-tests/

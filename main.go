@@ -56,11 +56,10 @@ func main() {
 		os.Exit(2)
 	}
 
-	var findings []string
 	var structured []Finding
 	switch format {
 	case "hyprland":
-		findings = checkHyprland(strings.Split(string(data), "\n"))
+		structured = checkHyprland(strings.Split(string(data), "\n"))
 	case "json":
 		structured = checkJSON(data)
 	case "ini":
@@ -86,7 +85,6 @@ func main() {
 	}
 
 	allFindings := append(scanCharacters(data), structured...)
-	allFindings = append(allFindings, legacyFindings(findings)...)
 	printReport(path, format, allFindings)
 	if len(allFindings) > 0 {
 		os.Exit(1)
@@ -126,8 +124,8 @@ func detectFormat(path string) string {
 	}
 }
 
-func checkHyprland(lines []string) []string {
-	var findings []string
+func checkHyprland(lines []string) []Finding {
+	var findings []Finding
 	var sectionStack []string
 	var knownStack []bool
 
@@ -161,11 +159,14 @@ func checkHyprland(lines []string) []string {
 			}
 
 			if parentKnown && !known {
-				msg := fmt.Sprintf("%d# %s\n   unknown section %q", lineNo, trimmed, name)
-				if suggestion := suggest(name, hyprlandSectionCandidates()); suggestion != "" {
-					msg += fmt.Sprintf("\n   suggestion: change %q to %q", name, suggestion)
+				finding := Finding{
+					Line: lineNo, Text: trimmed,
+					Message: fmt.Sprintf("unknown section %q", name),
 				}
-				findings = append(findings, msg)
+				if suggestion := suggest(name, hyprlandSectionCandidates()); suggestion != "" {
+					finding.Suggestion = fmt.Sprintf("change %q to %q", name, suggestion)
+				}
+				findings = append(findings, finding)
 			}
 
 			sectionStack = append(sectionStack, name)
@@ -174,8 +175,10 @@ func checkHyprland(lines []string) []string {
 		}
 
 		if !strings.Contains(trimmed, "=") {
-			findings = append(findings, fmt.Sprintf(
-				"%d# %s\n   line is not in key = value format", lineNo, trimmed))
+			findings = append(findings, Finding{
+				Line: lineNo, Text: trimmed,
+				Message: "line is not in key = value format",
+			})
 			continue
 		}
 
@@ -197,11 +200,14 @@ func checkHyprland(lines []string) []string {
 			if hyprlandKeywords[key] || isHyprlandBindKeyword(key) {
 				continue
 			}
-			msg := fmt.Sprintf("%d# %s\n   unknown keyword %q", lineNo, trimmed, key)
-			if suggestion := suggest(key, hyprlandKeywordCandidates()); suggestion != "" {
-				msg += fmt.Sprintf("\n   suggestion: change %q to %q", key, suggestion)
+			finding := Finding{
+				Line: lineNo, Text: trimmed,
+				Message: fmt.Sprintf("unknown keyword %q", key),
 			}
-			findings = append(findings, msg)
+			if suggestion := suggest(key, hyprlandKeywordCandidates()); suggestion != "" {
+				finding.Suggestion = fmt.Sprintf("change %q to %q", key, suggestion)
+			}
+			findings = append(findings, finding)
 			continue
 		}
 
@@ -221,12 +227,14 @@ func checkHyprland(lines []string) []string {
 			continue
 		}
 
-		msg := fmt.Sprintf("%d# %s\n   unknown key %q in section %q",
-			lineNo, trimmed, keyName, keySection)
-		if suggestion := suggest(keyName, mapKeys(knownKeys)); suggestion != "" {
-			msg += fmt.Sprintf("\n   suggestion: change %q to %q", keyName, suggestion)
+		finding := Finding{
+			Line: lineNo, Text: trimmed,
+			Message: fmt.Sprintf("unknown key %q in section %q", keyName, keySection),
 		}
-		findings = append(findings, msg)
+		if suggestion := suggest(keyName, mapKeys(knownKeys)); suggestion != "" {
+			finding.Suggestion = fmt.Sprintf("change %q to %q", keyName, suggestion)
+		}
+		findings = append(findings, finding)
 	}
 
 	return findings
